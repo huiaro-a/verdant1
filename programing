@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Verdant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: #1b3b2b;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+    canvas {
+      background: linear-gradient(180deg, #d8f3dc 0%, #b7e4c7 100%);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      max-width: 100%;
+      max-height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="800" height="450"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    // 게임 상태 변수
+    let gameState = "START"; // START, PLAYING, GAMEOVER
+    let score = 0;
+    let highScore = 0;
+    let speed = 5;
+    let frame = 0;
+
+    // 땅 높이
+    const groundY = 370;
+
+    // 플레이어 (초록 새싹 캐릭터)
+    const player = {
+      x: 110,
+      y: groundY - 40,
+      width: 36,
+      height: 40,
+      vy: 0,
+      gravity: 0.75,
+      jumpPower: -14.5,
+      isGrounded: true
+    };
+
+    // 장애물 (나무 그루터기)
+    let obstacles = [];
+
+    function resetGame() {
+      score = 0;
+      speed = 5.5;
+      frame = 0;
+      obstacles = [];
+      player.y = groundY - player.height;
+      player.vy = 0;
+      player.isGrounded = true;
+      gameState = "PLAYING";
+    }
+
+    function jump() {
+      if (gameState === "START" || gameState === "GAMEOVER") {
+        resetGame();
+        return;
+      }
+      if (player.isGrounded) {
+        player.vy = player.jumpPower;
+        player.isGrounded = false;
+      }
+    }
+
+    // 아이패드 터치 및 키보드/마우스 입력 통합
+    window.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      jump();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") jump();
+    });
+
+    function spawnObstacle() {
+      const height = 35 + Math.random() * 35;
+      obstacles.push({
+        x: canvas.width + 20,
+        y: groundY - height,
+        width: 30,
+        height: height
+      });
+    }
+
+    function update() {
+      if (gameState !== "PLAYING") return;
+
+      frame++;
+      score += 0.1;
+      speed += 0.0015; // 시간이 지날수록 조금씩 빨라짐
+
+      // 플레이어 물리 계산
+      player.vy += player.gravity;
+      player.y += player.vy;
+
+      if (player.y >= groundY - player.height) {
+        player.y = groundY - player.height;
+        player.vy = 0;
+        player.isGrounded = true;
+      }
+
+      // 장애물 생성 (일정 간격마다 랜덤)
+      if (frame % Math.max(55, Math.floor(105 - speed * 3)) === 0) {
+        spawnObstacle();
+      }
+
+      // 장애물 이동 및 충돌 검사
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= speed;
+
+        // 충돌 판정 (약간의 여유 판정 적용)
+        const pad = 4;
+        if (
+          player.x + pad < obs.x + obs.width - pad &&
+          player.x + player.width - pad > obs.x + pad &&
+          player.y + pad < obs.y + obs.height - pad &&
+          player.y + player.height - pad > obs.y + pad
+        ) {
+          gameState = "GAMEOVER";
+          if (Math.floor(score) > highScore) highScore = Math.floor(score);
+        }
+
+        if (obs.x + obs.width < 0) {
+          obstacles.splice(i, 1);
+        }
+      }
+    }
+
+    function drawPlayer() {
+      // 몸통
+      ctx.fillStyle = "#2d6a4f";
+      ctx.beginPath();
+      ctx.roundRect(player.x, player.y, player.width, player.height, 10);
+      ctx.fill();
+
+      // 머리 위 잎사귀
+      ctx.fillStyle = "#52b788";
+      ctx.beginPath();
+      ctx.ellipse(player.x + 12, player.y - 4, 9, 5, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(player.x + 25, player.y - 4, 9, 5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 눈
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(player.x + 25, player.y + 14, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1b4332";
+      ctx.beginPath();
+      ctx.arc(player.x + 26, player.y + 14, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 배경 언덕 장식
+      ctx.fillStyle = "#95d5b2";
+      ctx.beginPath();
+      ctx.arc(180, groundY, 130, Math.PI, 0);
+      ctx.arc(580, groundY, 170, Math.PI, 0);
+      ctx.fill();
+
+      // 잔디 바닥
+      ctx.fillStyle = "#40916c";
+      ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+      ctx.fillStyle = "#2d6a4f";
+      ctx.fillRect(0, groundY, canvas.width, 8);
+
+      // 장애물 그리기 (갈색 나무 그루터기)
+      obstacles.forEach((obs) => {
+        ctx.fillStyle = "#6f4e37";
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+        ctx.fill();
+      });
+
+      // 플레이어 그리기
+      drawPlayer();
+
+      // 점수 표시
+      ctx.fillStyle = "#1b4332";
+      ctx.font = "bold 22px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`SCORE: ${Math.floor(score)}`, canvas.width - 25, 40);
+      ctx.font = "16px sans-serif";
+      ctx.fillText(`BEST: ${highScore}`, canvas.width - 25, 65);
+
+      // 시작 및 게임오버 안내 문구
+      if (gameState === "START" || gameState === "GAMEOVER") {
+        ctx.fillStyle = "rgba(27, 67, 50, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.font = "bold 44px sans-serif";
+        ctx.fillText(gameState === "START" ? "VERDANT" : "GAME OVER", canvas.width / 2, 190);
+
+        ctx.font = "20px sans-serif";
+        ctx.fillStyle = "#b7e4c7";
+        ctx.fillText("화면을 터치해서 점프하세요!", canvas.width / 2, 240);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
